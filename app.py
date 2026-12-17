@@ -1,5 +1,5 @@
-import os
 import streamlit as st
+from openai import OpenAI
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
@@ -20,17 +20,25 @@ if "messages" not in st.session_state:
 
 # 3. Lock Screen: Ask for API Key First
 if not st.session_state["api_authenticated"]:
-    st.title("🔐 ReviewPulse AI - Access Portal")
-    st.write("Please enter your OpenAI API Key to unlock the sentiment analysis dashboard.")
+    st.title("🛍️ ReviewPulse AI")
+    st.write("Enter your OpenAI API key to start. It is kept only in this browser session.")
 
     # API Key Input Form
     api_key_input = st.text_input("OpenAI API Key", type="password")
 
     if st.button("Unlock Dashboard"):
         if api_key_input.strip() != "":
-            st.session_state["api_key"] = api_key_input.strip()
-            st.session_state["api_authenticated"] = True
-            st.rerun()  # Refresh app to load the main interface
+            key_ok = False
+            with st.spinner("Checking your API key with OpenAI..."):
+                try:
+                    OpenAI(api_key=api_key_input.strip()).models.list()  # real (free) check
+                    key_ok = True
+                except Exception:
+                    st.error("That API key was not accepted by OpenAI. Please check it and try again.")
+            if key_ok:
+                st.session_state["api_key"] = api_key_input.strip()
+                st.session_state["api_authenticated"] = True
+                st.rerun()  # Refresh app to load the main interface
         else:
             st.error("Please enter a valid API key to proceed.")
 
@@ -41,7 +49,17 @@ if not st.session_state["api_authenticated"]:
 # 4. MAIN INTERFACE (Loaded after unlock)
 # ==========================================
 st.title("🛍️ ReviewPulse AI")
-st.caption("Transform messy customer reviews into actionable insights, satisfaction scores, and feedback trends instantly.")
+st.caption("Paste customer reviews to get a satisfaction score, the main pros and cons, and a recommendation for the seller.")
+
+with st.sidebar:
+    st.markdown("### ReviewPulse AI")
+    st.caption("Model: gpt-4o-mini. Follow-up questions use the earlier reviews in this conversation.")
+    if st.button("🧹 Clear conversation", use_container_width=True):
+        st.session_state["messages"] = []
+        st.rerun()
+    if st.button("🔒 Log out", use_container_width=True):
+        st.session_state.clear()
+        st.rerun()
 
 # Define the expert system prompt role for the e-commerce analyst
 system_prompt = (
